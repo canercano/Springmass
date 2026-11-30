@@ -1,4 +1,5 @@
-unstretchedlength Nov 16, 2026 5:27 PM
+unstretchedlength 
+Nov 16, 2026 5:27 PM
 Time (s)	Distance (cm)	Dist Error (cm)
 0.000	48.042	0.239
 0.020	48.038	0.239

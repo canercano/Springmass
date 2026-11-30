@@ -1,0 +1,72 @@
+import numpy as np
+from matplotlib import pyplot as plt
+from scipy.optimize import curve_fit
+from scipy.signal import find_peaks
+
+m = 0.100
+g = 9.81
+data_dir = "C:/Users/caner/Desktop/freechoicelab2/Springmass/data/"
+
+w0 = []
+w0_err = []
+damp = []
+damp_err = []
+for i in range(1, 6):
+    oscillation_extension = np.loadtxt(data_dir + f"sec3-r{i}-extension.txt", skiprows=2, unpack=True)
+    oscillation_baseline = np.loadtxt(data_dir + f"sec3-r{i}-baseline.txt", skiprows=2, unpack=True)
+
+    tt, xx, xxerr = oscillation_extension
+    tt_1, xx_1, xxerr_1 = oscillation_baseline
+
+    baseline = np.mean(xx_1)
+    oscillation_position = (xx - baseline)/100
+
+    err_baseline = np.sqrt(np.mean(xxerr_1)**2 + np.std(xx_1)**2)
+    oscillation_err_position = np.sqrt(xxerr**2 + err_baseline**2) / 100
+
+    
+    plt.errorbar(tt, oscillation_position, yerr=oscillation_err_position, fmt='.', label=f'Oscillation Position of a 100 gram Mass (Run {i})', capsize=1)
+    plt.xlabel('Time (s)')
+    plt.ylabel('Position (m)')
+    plt.title(f'Oscillation Position of a 100 gram Mass vs Time (Run {i})')
+    plt.legend()
+    plt.show()
+
+    peaks, _ = find_peaks(oscillation_position, distance = 20)
+    peak_times = tt[peaks]
+    periods = np.diff(peak_times)
+    T_meas = np.mean(periods)
+    err_T_meas = np.std(periods) / np.sqrt(len(periods))
+    f_meas = 1 / T_meas
+    f_meas_err = err_T_meas / T_meas**2
+    peak_heights = oscillation_position[peaks]
+
+    ln_A = np.log(peak_heights)
+    err_ln_A = oscillation_err_position[0] / peak_heights            
+    def line(t, lnA0, slope):
+        return lnA0 + slope * t
+
+    popt, pcov = curve_fit(line, peak_times, ln_A, sigma=err_ln_A, absolute_sigma=True)
+
+    damping_coefficient = -popt[1]
+    damping_coefficient_err = np.sqrt(pcov[1, 1])
+    
+    omega_d = 2 * np.pi / T_meas
+    omega_d_err = 2 * np.pi * err_T_meas / T_meas**2
+
+    omega_0 = np.sqrt(omega_d**2 + damping_coefficient**2)
+    omega_0_err = np.sqrt((omega_d * omega_d_err)**2 + (damping_coefficient * damping_coefficient_err)**2) / omega_0
+    w0.append(omega_0)
+    w0_err.append(omega_0_err)
+    damp.append(damping_coefficient)
+    damp_err.append(damping_coefficient_err)
+
+natural_freq = np.mean(w0)
+natural_freq_err = np.sqrt(w0_err[0]**2 + w0_err[1]**2 + w0_err[2]**2 + w0_err[3]**2+ w0_err[4]**2 )/ 5
+
+gama = np.mean(damp)
+gama_err = np.sqrt(damp_err[0]**2 + damp_err[1]**2 + damp_err[2]**2 + damp_err[3]**2 + damp_err[4]**2) / 5
+
+
+print("Mean w_0 =", natural_freq, "±", natural_freq_err, "rad/s")
+print("Damping Coefficient=", gama, "±", gama_err, "s^-1")
